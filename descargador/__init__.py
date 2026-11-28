@@ -1,0 +1,1 @@
+"""Beatly desktop downloader."""

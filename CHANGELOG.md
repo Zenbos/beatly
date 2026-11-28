@@ -1,0 +1,32 @@
+# Cambios
+
+## 0.2.1
+
+### Rediseño completo con la marca Beatly
+- Nueva paleta: Noche `#15123A`, Azul violeta `#5B4CF0`, Violeta `#8B7CFF` y Lila `#B3A9FF`.
+- Tipografía Space Grotesk incluida en la app (Light, Regular, Medium y Bold, licencia OFL), con Segoe UI como respaldo.
+- Nuevo logo e icono: versión para fondo oscuro («beat» en blanco + «ly» en lila) e icono `.ico` de 16 a 256 px.
+- Nueva distribución: barra lateral (Agregar música, Guardar en, Audio), buscador tipo píldora arriba, «Tu lista» con acciones en chips y una barra inferior con el progreso y los botones de descarga.
+- Botones, campos, desplegables, casillas, barra de desplazamiento y barra de progreso con esquinas redondeadas y estados de hover, pulsado y desactivado.
+
+### Mejoras de uso
+- **Progreso de la tarea completa:** la barra y un porcentaje visible van de 0 a 100 % sobre todas las canciones seleccionadas, incluidas las de playlists que se expanden durante la descarga. El estado muestra «Descargando canción X de Y».
+- **Nombre de la carpeta de destino:** nuevo campo con el nombre de la subcarpeta donde se guarda la música. Por defecto toma el nombre del archivo de la lista cargada, se limpia de caracteres no válidos en Windows y muestra una vista previa de la ruta final. «Abrir» abre esa subcarpeta. El nombre se recuerda entre sesiones.
+- **Seguimiento en la tabla:** la lista se desplaza sola hasta la canción que se está descargando y la resalta.
+
+### Correcciones
+- FLAC con «Normalizar volumen» fallaba con FFmpeg reciente («invalid block size») porque loudnorm trabaja a 192 kHz; ahora el audio se devuelve a 48 kHz tras normalizar.
+
+### Build
+- El ZIP portátil incluye las fuentes de la marca.
+
+## 0.2.0
+
+ZIP portátil anterior al rediseño. Funciones principales:
+
+- Carga de listas TXT, CSV, TSV, JSON, XLSX, M3U y M3U8 con extracción de enlaces de YouTube, SoundCloud y Vimeo.
+- Pegar enlaces, expandir playlists y buscar en YouTube desde la app.
+- Descarga a MP3, M4A, WAV o FLAC, con normalización opcional a −16 LUFS.
+- Historial que evita repetir descargas, cola recuperable al reabrir, Reintentar fallidas, Detener e informe CSV.
+- Sesión opcional de YouTube mediante cookies.txt.
+- Ejecutable portátil con Python, FFmpeg y Node incluidos.
