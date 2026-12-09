@@ -14,9 +14,9 @@ import time
 from urllib.parse import urlsplit, parse_qs
 from descargador.sources import source_url, entry_url, download_options, ffmpeg, safe_error
 from descargador.network import import_proxy
-from .lists import source_key, unique_entries, MAX_ENTRIES
+from .lists import source_key, search_query, unique_entries, MAX_ENTRIES
 
-VERSION = '0.2.1'
+VERSION = '0.2.2'
 FORMATS = {'MP3': '.mp3', 'WAV': '.wav', 'FLAC': '.flac', 'M4A': '.m4a'}
 MAX_DURATION = 1800
 MAX_BYTES = 100 * 1024 * 1024
@@ -287,11 +287,17 @@ class Downloader:
                     return 'La pista supera los 30 minutos.'
                 return None
 
+            url = source_url(entry['url'])
+            search = search_query(url)
+            if search:
+                # A YouTube search link downloads its first result.
+                url = self.discover('ytsearch1:' + search)[0]['url']
+                self.library.update(entry['id'], source=url)
             options = {**self.options(proxy, temporary), 'outtmpl': str(temporary / 'source.%(ext)s'),
                        'format': 'bestaudio/best', 'max_filesize': MAX_BYTES,
                        'progress_hooks': [progress], 'match_filter': match}
             with YoutubeDL(options) as downloader:
-                info = downloader.extract_info(source_url(entry['url']), download=True)
+                info = downloader.extract_info(url, download=True)
                 if not info:
                     raise ValueError('La fuente no permitió descargar esta pista.')
                 source = Path(downloader.prepare_filename(info))

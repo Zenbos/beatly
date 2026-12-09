@@ -13,12 +13,89 @@ MAX_FILE_BYTES = 10 * 1024 * 1024
 URL = re.compile(r'https?://[^\s<>"\x00-\x1f]+', re.IGNORECASE)
 
 
+def search_query(url):
+    """Text of a YouTube results link (youtube.com/results?search_query=...), or None."""
+    parsed = urlsplit(url)
+    if parsed.hostname and parsed.hostname.endswith('youtube.com') and parsed.path.rstrip('/') == '/results':
+        query = ' '.join(parse_qs(parsed.query).get('search_query', [''])[0].split())
+        return query[:200] or None
+    return None
+
+
 def source_key(url):
     parsed = urlsplit(url)
     query = parse_qs(parsed.query)
     if 'list' in query and 'v' not in query:
         return 'playlist:' + query['list'][0]
+    search = search_query(url)
+    if search:
+        return 'search:' + search.lower()
     return identity(url)
+
+
+WORD = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+RELATIONSHIP = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'
+
+
+def docx_entries(path):
+    """Songs from a Word document: table rows and paragraphs, with their hyperlinks."""
+    from xml.etree import ElementTree
+    with zipfile.ZipFile(path) as archive:
+        sizes = {item.filename: item.file_size for item in archive.infolist()}
+        if sizes.get('word/document.xml', 0) > 20 * 1024 * 1024:
+            raise ValueError('El documento de Word es demasiado grande.')
+        if 'word/document.xml' not in sizes:
+            raise ValueError('El archivo no es un documento de Word válido.')
+        document = archive.read('word/document.xml')
+        relations = archive.read('word/_rels/document.xml.rels') if 'word/_rels/document.xml.rels' in sizes else b''
+    if b'<!DOCTYPE' in document or b'<!ENTITY' in document:
+        raise ValueError('El documento de Word no es válido.')
+    links = {}
+    if relations:
+        for item in ElementTree.fromstring(relations):
+            if item.get('TargetMode') == 'External' and item.get('Id'):
+                links[item.get('Id')] = item.get('Target', '')
+
+    def text(node):
+        return ''.join(item.text or '' for item in node.iter(WORD + 't'))
+
+    def line(node):
+        # Plain text stays; each hyperlink becomes its address so the URL reader finds it.
+        parts, label = [], ''
+        linked = {id(item) for link in node.iter(WORD + 'hyperlink') for item in link.iter(WORD + 't')}
+        for item in node.iter():
+            if item.tag == WORD + 'hyperlink':
+                target = links.get(item.get(RELATIONSHIP), '')
+                if target:
+                    label = label or text(item)
+                    parts.append(' ' + target + ' ')
+            elif item.tag == WORD + 't' and id(item) not in linked:
+                parts.append(item.text or '')
+            elif item.tag in {WORD + 'tab', WORD + 'tc'}:
+                parts.append(' ')
+        found = text_entries(''.join(parts))
+        for entry in found:
+            if entry['title'] == 'Enlace por revisar' and label.strip():
+                entry['title'] = label.strip()[:300]
+        return found
+
+    body = ElementTree.fromstring(document).find(WORD + 'body')
+    entries = []
+    if body is None:
+        return entries
+    def walk(node):
+        for child in node:
+            if child.tag == WORD + 'tbl':
+                for row in child.iter(WORD + 'tr'):
+                    entries.extend(line(row))
+            elif child.tag == WORD + 'p':
+                entries.extend(line(child))
+            elif child.tag == WORD + 'sdt':
+                walk(child.find(WORD + 'sdtContent') if child.find(WORD + 'sdtContent') is not None else [])
+            if len(entries) >= MAX_ENTRIES:
+                return
+    walk(body)
+    return entries[:MAX_ENTRIES]
 
 
 def text_entries(text):
@@ -95,7 +172,9 @@ def read_list(path):
     if path.stat().st_size > MAX_FILE_BYTES:
         raise ValueError('La lista supera los 10 MB.')
     suffix = path.suffix.lower()
-    if suffix == '.xlsx':
+    if suffix == '.docx':
+        entries = docx_entries(path)
+    elif suffix == '.xlsx':
         from openpyxl import load_workbook
         with zipfile.ZipFile(path) as archive:
             if sum(item.file_size for item in archive.infolist()) > 50 * 1024 * 1024:
@@ -130,8 +209,8 @@ def read_list(path):
         elif suffix in {'.txt', '.m3u', '.m3u8'}:
             entries = text_entries(text)
         else:
-            raise ValueError('Usa TXT, CSV, TSV, JSON, XLSX, M3U o M3U8.')
+            raise ValueError('Usa TXT, CSV, TSV, JSON, XLSX, DOCX, M3U o M3U8.')
     result = unique_entries(entries)
     if not result:
-        raise ValueError('No encontré enlaces HTTPS de YouTube, SoundCloud o Vimeo en esta lista.')
+        raise ValueError('No encontré enlaces HTTPS de YouTube (videos o búsquedas), SoundCloud o Vimeo en esta lista.')
     return result

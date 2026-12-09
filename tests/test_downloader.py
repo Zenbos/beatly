@@ -2,7 +2,7 @@ import json
 import shutil
 from pathlib import Path
 import pytest
-from descargador.lists import read_list, text_entries, unique_entries
+from descargador.lists import read_list, text_entries, unique_entries, source_key
 from descargador.core import Library, Downloader, filename
 
 
@@ -91,3 +91,62 @@ def test_windows_names_and_queue_recovery(tmp_path):
     entry = library.snapshot()[0]
     library.update(entry['id'], state='downloading')
     assert Library(library.root).snapshot()[0]['state'] == 'pending'
+
+
+def make_docx(path, rows):
+    """Minimal Word document: one table, each row a title cell and a hyperlinked cell."""
+    import zipfile
+    from xml.sax.saxutils import escape
+    w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' \
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+    cells, relations = [], []
+    for index, (title, url) in enumerate(rows):
+        relations.append(f'<Relationship Id="rId{index}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" '
+                         f'Target="{escape(url)}" TargetMode="External"/>')
+        cells.append(f'<w:tr><w:tc><w:p><w:r><w:t>{escape(title)}</w:t></w:r></w:p></w:tc>'
+                     f'<w:tc><w:p><w:hyperlink r:id="rId{index}"><w:r><w:t>YouTube video</w:t></w:r></w:hyperlink></w:p></w:tc></w:tr>')
+    with zipfile.ZipFile(path, 'w') as archive:
+        archive.writestr('word/document.xml', f'<w:document {w}><w:body><w:p><w:r><w:t>Mi lista</w:t></w:r></w:p>'
+                                              f'<w:tbl>{"".join(cells)}</w:tbl></w:body></w:document>')
+        archive.writestr('word/_rels/document.xml.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                                                         + ''.join(relations) + '</Relationships>')
+
+
+def test_word_tables_with_video_and_search_links(tmp_path):
+    path = tmp_path / 'GF MUSIC.docx'
+    make_docx(path, [('Bubbly', 'https://www.youtube.com/watch?v=AWGqoCNbsvM'),
+                     ('Better Together', 'https://www.youtube.com/results?search_query=Jack+Johnson+Better+Together+official+audio'),
+                     ('Banana Pancakes', 'https://www.youtube.com/results?search_query=Jack+Johnson+Banana+Pancakes+official+audio'),
+                     ('Ignorada', 'https://example.com/x')])
+    entries = read_list(path)
+    assert [entry['title'] for entry in entries] == ['Bubbly', 'Better Together', 'Banana Pancakes']
+    assert len({source_key(entry['url']) for entry in entries}) == 3
+
+
+def test_search_link_downloads_first_result(tmp_path, monkeypatch, hacer_audio):
+    import yt_dlp
+    raw = hacer_audio(tmp_path / 'source.mp3', .35)
+    calls = []
+    class Source:
+        def __init__(self, options):
+            self.options = options
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+        def extract_info(self, url, download=False):
+            calls.append(url)
+            if url.startswith('ytsearch1:'):
+                return {'_type': 'playlist', 'entries': [{'ie_key': 'Youtube', 'id': 'firsthit123', 'title': 'Primer resultado'}]}
+            self.output = Path(self.options['outtmpl'].replace('%(ext)s', 'mp3'))
+            shutil.copyfile(raw, self.output)
+            return {'title': 'Better Together', 'artist': 'Jack Johnson', 'duration': .35}
+        def prepare_filename(self, info):
+            return str(self.output)
+    monkeypatch.setattr(yt_dlp, 'YoutubeDL', Source)
+    library = Library(tmp_path / 'app-data')
+    library.add([{'url': 'https://www.youtube.com/results?search_query=Jack+Johnson+Better+Together', 'title': 'Better Together'}])
+    Downloader(library).run(tmp_path / 'music', 'MP3', False)
+    entry = library.snapshot()[0]
+    assert entry['state'] == 'downloaded', entry.get('error')
+    assert calls == ['ytsearch1:Jack Johnson Better Together', 'https://www.youtube.com/watch?v=firsthit123']

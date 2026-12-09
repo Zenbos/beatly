@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.2.2
+
+- **Listas en Word (.docx):** se leen las tablas y los párrafos del documento, con sus hipervínculos. El título sale de la celda de la canción aunque el enlace diga solo «YouTube video» o «YouTube search».
+- **Enlaces de búsqueda de YouTube** (`youtube.com/results?search_query=…`): cada uno cuenta como una canción distinta y, al descargar, baja el primer resultado de esa búsqueda.
+- Probado con una lista real en Word: reconoce las 100 canciones (34 videos y 66 búsquedas), y se comprobó la descarga real de una búsqueda y de un video.
+
 ## 0.2.1
 
 ### Rediseño completo con la marca Beatly

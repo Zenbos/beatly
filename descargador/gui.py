@@ -258,7 +258,7 @@ class Application:
         self.button(side, 'Cargar listas…', self.pick_files, True).pack(fill='x', pady=(0, 8))
         self.button(side, 'Pegar enlaces…', self.paste_dialog).pack(fill='x', pady=(0, 8))
         self.button(side, 'Sesión de YouTube…', self.session_dialog).pack(fill='x')
-        ttk.Label(side, text='TXT · CSV · JSON · Excel · M3U', style='PanelMuted.TLabel').pack(anchor='w', pady=(8, 0))
+        ttk.Label(side, text='TXT · CSV · JSON · Excel · Word · M3U', style='PanelMuted.TLabel').pack(anchor='w', pady=(8, 0))
 
         self.section(side, 'GUARDAR EN')
         self.folder_entry = ttk.Entry(side, textvariable=self.folder, font=self.fonts['body'])
@@ -428,7 +428,7 @@ class Application:
 
     def pick_files(self):
         files = filedialog.askopenfilenames(title='Cargar listas de canciones',
-            filetypes=[('Listas compatibles', '*.txt *.csv *.tsv *.json *.xlsx *.m3u *.m3u8'), ('Todos los archivos', '*.*')])
+            filetypes=[('Listas compatibles', '*.txt *.csv *.tsv *.json *.xlsx *.docx *.m3u *.m3u8'), ('Todos los archivos', '*.*')])
         if files:
             self.load_files(files)
 

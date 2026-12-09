@@ -1,6 +1,6 @@
 # Beatly
 
-Aplicación de escritorio para Windows que descarga música de YouTube, SoundCloud y Vimeo a partir de tus listas (TXT, CSV, JSON, Excel, M3U) o de enlaces pegados, y la guarda como MP3, M4A, WAV o FLAC en la carpeta que elijas.
+Aplicación de escritorio para Windows que descarga música de YouTube, SoundCloud y Vimeo a partir de tus listas (TXT, CSV, JSON, Excel, Word, M3U) o de enlaces pegados, y la guarda como MP3, M4A, WAV o FLAC en la carpeta que elijas.
 
 ![Beatly descargando una lista](docs/captura.png)
 
@@ -10,7 +10,9 @@ Ve a **[Releases](../../releases)** y baja `Beatly-<versión>-Windows.zip`. Extr
 
 ## Qué hace
 
-- **Lee listas en casi cualquier formato.** TXT, CSV, TSV, JSON, XLSX, M3U y M3U8. Extrae los enlaces aunque estén mezclados con números, títulos o cifras de vistas, y descarta duplicados.
+- **Lee listas en casi cualquier formato.** TXT, CSV, TSV, JSON, XLSX, DOCX (Word), M3U y M3U8. Extrae los enlaces aunque estén mezclados con números, títulos o cifras de vistas, y descarta duplicados.
+- **Documentos de Word con tablas y enlaces.** Lee cada fila de las tablas (y los párrafos), toma el título de la canción y el enlace aunque el texto visible sea solo «YouTube video».
+- **Enlaces de búsqueda de YouTube.** Un enlace `youtube.com/results?search_query=…` descarga el primer resultado de esa búsqueda.
 - **Agrega música de tres formas:** cargando listas, pegando enlaces (canciones sueltas o playlists) o buscando en YouTube desde la propia app (hasta 20 resultados).
 - **Guarda en una carpeta con nombre.** Eliges la carpeta base y el nombre de la subcarpeta; por defecto toma el nombre del archivo de la lista (por ejemplo `…\Beatly\Fiesta de verano`).
 - **Formatos MP3, M4A, WAV y FLAC.** MP3 y M4A a 192 kb/s. Normalización opcional del volumen a −16 LUFS (loudnorm).
