@@ -20,6 +20,7 @@ Ve a **[Releases](../../releases)** y baja `Beatly-<versión>-Windows.zip`. Extr
 - **La tabla sigue la descarga.** Se desplaza sola hasta la canción que se está bajando y la resalta.
 - **No repite trabajo.** Un historial comprueba fuente, carpeta, formato, normalización y huella del archivo antes de volver a descargar. La cola y las preferencias se guardan en `%LOCALAPPDATA%\Beatly`, así que al reabrir puedes continuar lo pendiente.
 - **Recuperación y control.** Reintentar fallidas, Detener (conserva lo que ya terminó), y Guardar informe en CSV con título, enlace, resultado, archivo y error.
+- **Descarta las canciones de 4:00 o más** y, al terminar, avisa cuáles fueron con su duración.
 - **Sesión opcional de YouTube** con un `cookies.txt` (formato Netscape) cuando YouTube pide iniciar sesión.
 
 ## Qué hace bien
@@ -33,7 +34,7 @@ Ve a **[Releases](../../releases)** y baja `Beatly-<versión>-Windows.zip`. Extr
 
 ## Límites
 
-Hasta 1.000 entradas por lista y las primeras 500 pistas de cada playlist. Convertir a WAV o FLAC no mejora la calidad de la fuente, solo cambia el contenedor. Las fuentes pueden bloquear descargas o caducar sesiones.
+Las canciones de 4:00 o más se descartan. Hasta 1.000 entradas por lista y las primeras 500 pistas de cada playlist. Convertir a WAV o FLAC no mejora la calidad de la fuente, solo cambia el contenedor. Las fuentes pueden bloquear descargas o caducar sesiones.
 
 ## Desarrollo
 
@@ -44,7 +45,8 @@ py -m venv .venv
 ```
 
 - Tests: `.venv\Scripts\python.exe -m pytest`
-- ZIP portátil (requiere Node.js instalado): `.venv\Scripts\python.exe tools/build_windows.py`. El resultado aparece en `work/releases/<versión>/`.
+- ZIP portátil (requiere Node.js instalado): `.venv\Scripts\python.exe tools/build_windows.py`. El resultado aparece en `work/releases/<versión>/` y además reemplaza `dist/Beatly`, la copia que abre «Abrir Beatly.bat».
+- Publicar una versión: sube `VERSION` en `descargador/core.py`, anota los cambios en `CHANGELOG.md`, compila, haz commit y push, y crea la Release `v<versión>` en GitHub con el ZIP y esas notas.
 - Gráficos de marca e interfaz (logo, icono, piezas redondeadas): `tools/render_brand.py` (requiere Pillow). Las imágenes ya generadas están en `assets/beatly/`.
 
 | Carpeta | Contenido |

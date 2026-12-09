@@ -9,7 +9,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 from descargador.sources import safe_error
-from .core import Library, Downloader, FORMATS, VERSION, data_directory, destination, folder_name
+from .core import Library, Downloader, FORMATS, VERSION, MAX_SONG, clock, data_directory, destination, folder_name
 from .lists import read_list, text_entries
 
 import tkinter.font as tkfont
@@ -26,12 +26,13 @@ BORDER = '#2A2468'
 TEXT = '#F4F2FF'
 MUTED = '#A49DD6'
 DISABLED_BG, DISABLED_FG = '#1A1645', '#5D5794'
-SUCCESS, DANGER = '#7FE0B0', '#FF93A8'
+SUCCESS, DANGER, WARNING = '#7FE0B0', '#FF93A8', '#FFC98A'
 PURPLE = VIOLETA  # kept for backwards compatibility
 FONT_FILES = ('Light', 'Regular', 'Medium', 'Bold')
 STATES = {'pending': 'Pendiente', 'reviewing': 'Revisando playlist', 'downloading': 'Descargando',
           'converting': 'Convirtiendo', 'downloaded': 'Descargada', 'exists': 'Ya descargada',
-          'failed': 'Error · puedes reintentar', 'stopped': 'Detenida'}
+          'failed': 'Error · puedes reintentar', 'stopped': 'Detenida',
+          'discarded': 'Descartada · 4 min o más'}
 
 
 def asset_root():
@@ -285,6 +286,8 @@ class Application:
         self.format_box.pack(side='right')
         self.normalize_box = ttk.Checkbutton(side, text='Normalizar volumen', variable=self.normalize, cursor='hand2')
         self.normalize_box.pack(anchor='w', pady=(10, 0))
+        ttk.Label(side, text=f'Se descartan las canciones de {clock(MAX_SONG)} o más.', style='PanelMuted.TLabel',
+                  wraplength=260, justify='left').pack(anchor='w', pady=(8, 0))
 
         # ── Main column ──────────────────────────────────────────────────────
         main = ttk.Frame(body)
@@ -365,6 +368,7 @@ class Application:
         self.tree.tag_configure('downloaded', foreground=SUCCESS)
         self.tree.tag_configure('exists', foreground=MUTED)
         self.tree.tag_configure('failed', foreground=DANGER)
+        self.tree.tag_configure('discarded', foreground=WARNING)
         for active in ('reviewing', 'downloading', 'converting'):
             self.tree.tag_configure(active, foreground=LILA)
         self.tree.bind('<ButtonRelease-1>', self.toggle)
@@ -620,10 +624,22 @@ class Application:
                     entries = self.library.snapshot()
                     errors = sum(entry['state'] == 'failed' for entry in entries)
                     done = sum(entry['state'] in {'downloaded', 'exists'} for entry in entries)
-                    self.status.set(message or f'Tarea terminada. {done} pistas listas · {errors} con errores.')
+                    discarded = self.downloader.discarded
+                    summary = f'Tarea terminada. {done} pistas listas · {errors} con errores'
+                    summary += f' · {len(discarded)} descartadas por durar 4 min o más.' if discarded else '.'
+                    self.status.set(message or summary)
                     if self.closing:
                         self.root.destroy()
                         return
+                    if discarded:
+                        self.refresh()
+                        names = '\n'.join(f'• {entry["title"]} ({clock(entry["duration"])})' for entry in discarded[:25])
+                        if len(discarded) > 25:
+                            names += f'\n… y {len(discarded) - 25} más.'
+                        messagebox.showwarning(
+                            'Canciones descartadas',
+                            f'{len(discarded)} canción(es) duran {clock(MAX_SONG)} o más y no se descargaron:\n\n{names}\n\n'
+                            'Siguen en la tabla marcadas como «Descartada».')
         except queue.Empty:
             pass
         if message:

@@ -16,9 +16,11 @@ from descargador.sources import source_url, entry_url, download_options, ffmpeg,
 from descargador.network import import_proxy
 from .lists import source_key, search_query, unique_entries, MAX_ENTRIES
 
-VERSION = '0.2.2'
+VERSION = '0.2.3'
 FORMATS = {'MP3': '.mp3', 'WAV': '.wav', 'FLAC': '.flac', 'M4A': '.m4a'}
 MAX_DURATION = 1800
+# Songs of 4:00 or longer are discarded: most listeners find them too long.
+MAX_SONG = 240
 MAX_BYTES = 100 * 1024 * 1024
 
 
@@ -126,6 +128,18 @@ class Library:
             self.save()
 
 
+class TooLong(Exception):
+    """A song of MAX_SONG seconds or more; it is discarded, not downloaded."""
+    def __init__(self, duration):
+        self.duration = duration
+        super().__init__(f'Dura {clock(duration)}; se descartó (límite: menos de {clock(MAX_SONG)}).')
+
+
+def clock(seconds):
+    seconds = int(seconds or 0)
+    return f'{seconds // 60}:{seconds % 60:02}'
+
+
 class Stopped(Exception):
     pass
 
@@ -166,6 +180,7 @@ class Downloader:
         self.stop = threading.Event()
         self.total = 0
         self.done = 0
+        self.discarded = []
 
     def overall(self, fraction=0.0):
         """Report progress of the whole task (all selected tracks), 0-100."""
@@ -219,6 +234,7 @@ class Downloader:
         waiting = {'pending', 'failed', 'stopped'}
         self.total = sum(entry['selected'] and entry['state'] in waiting for entry in self.library.snapshot())
         self.done = 0
+        self.discarded = []
         self.overall()
         with import_proxy() as proxy:
             while not self.stop.is_set():
@@ -243,6 +259,10 @@ class Downloader:
                 except Stopped:
                     self.library.update(pending['id'], state='stopped', error='Detenido por el usuario.')
                     break
+                except TooLong as exc:
+                    self.library.update(pending['id'], state='discarded', selected=False,
+                                        duration=exc.duration, error=str(exc))
+                    self.discarded.append({**pending, 'duration': exc.duration})
                 except Exception as exc:
                     # Failed tracks stay selectable for a later explicit retry.
                     self.library.update(pending['id'], state='failed', selected=False, error=safe_error(exc))
@@ -280,24 +300,33 @@ class Downloader:
                     self.overall(.85 * received / total if total else 0)
                     last_progress = now
 
+            too_long = None
+
             def match(info, *, incomplete=False):
+                nonlocal too_long
                 if info.get('is_live') or info.get('live_status') == 'is_upcoming':
                     return 'No se descargan emisiones en vivo.'
-                if (info.get('duration') or 0) > MAX_DURATION:
-                    return 'La pista supera los 30 minutos.'
+                if (info.get('duration') or 0) >= MAX_SONG:
+                    too_long = info['duration']
+                    return 'Dura 4 minutos o más.'
                 return None
 
             url = source_url(entry['url'])
             search = search_query(url)
             if search:
                 # A YouTube search link downloads its first result.
-                url = self.discover('ytsearch1:' + search)[0]['url']
+                found = self.discover('ytsearch1:' + search)[0]
+                if (found.get('duration') or 0) >= MAX_SONG:
+                    raise TooLong(found['duration'])
+                url = found['url']
                 self.library.update(entry['id'], source=url)
             options = {**self.options(proxy, temporary), 'outtmpl': str(temporary / 'source.%(ext)s'),
                        'format': 'bestaudio/best', 'max_filesize': MAX_BYTES,
                        'progress_hooks': [progress], 'match_filter': match}
             with YoutubeDL(options) as downloader:
                 info = downloader.extract_info(url, download=True)
+                if too_long:
+                    raise TooLong(too_long)
                 if not info:
                     raise ValueError('La fuente no permitió descargar esta pista.')
                 source = Path(downloader.prepare_filename(info))
@@ -339,6 +368,9 @@ class Downloader:
             duration = audio.info.length
             if not 0 < duration <= MAX_DURATION:
                 raise ValueError('La duración del audio procesado no es válida.')
+            if duration >= MAX_SONG:
+                # The source gave no duration up front; the audio itself decides.
+                raise TooLong(duration)
             self.checkpoint()
             target = folder / filename(title, entry['url'], extension)
             # A different volume profile or a user-created file must not be overwritten.

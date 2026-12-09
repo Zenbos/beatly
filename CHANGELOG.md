@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.2.3
+
+- **Se descartan las canciones de 4:00 o más.** A la mayoría de los oyentes no les gusta escuchar canciones tan largas. Beatly revisa la duración antes de descargar (también en los enlaces de búsqueda), así que no se gasta tiempo ni espacio en ellas.
+- **Aviso al terminar:** una ventana lista las canciones descartadas con su duración, y el estado final indica cuántas fueron. En la tabla quedan en naranja como «Descartada · 4 min o más», sin marcar, y «Reintentar fallidas» no las vuelve a seleccionar.
+- La barra lateral recuerda la regla: «Se descartan las canciones de 4:00 o más».
+- Al compilar, la copia `dist\Beatly` (la que abre «Abrir Beatly.bat») se reemplaza automáticamente por la versión nueva.
+
 ## 0.2.2
 
 - **Listas en Word (.docx):** se leen las tablas y los párrafos del documento, con sus hipervínculos. El título sale de la celda de la canción aunque el enlace diga solo «YouTube video» o «YouTube search».

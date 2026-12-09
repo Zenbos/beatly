@@ -49,7 +49,20 @@ def main():
     metadata = {'version': VERSION, 'file': archive.name, 'sha256': hashlib.sha256(archive.read_bytes()).hexdigest(),
                 'size': archive.stat().st_size, 'signed': False, 'portable': True}
     (destination / 'package.json').write_text(json.dumps(metadata, indent=2), encoding='utf-8')
+    install_local(payload / 'Beatly')
     print(json.dumps(metadata, indent=2))
+
+
+def install_local(build):
+    """Replace dist/Beatly (the copy that 'Abrir Beatly.bat' opens) with this build."""
+    target = ROOT / 'dist' / 'Beatly'
+    if target.exists():
+        try:
+            shutil.rmtree(target)
+        except PermissionError:
+            raise RuntimeError('Cierra Beatly (dist/Beatly) para poder reemplazarlo por la versión nueva.')
+    shutil.copytree(build, target)
+    print('dist/Beatly actualizado a la versión', VERSION)
 
 
 if __name__ == '__main__':

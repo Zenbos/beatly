@@ -150,3 +150,37 @@ def test_search_link_downloads_first_result(tmp_path, monkeypatch, hacer_audio):
     entry = library.snapshot()[0]
     assert entry['state'] == 'downloaded', entry.get('error')
     assert calls == ['ytsearch1:Jack Johnson Better Together', 'https://www.youtube.com/watch?v=firsthit123']
+
+
+@pytest.mark.parametrize('seconds, state', [(239, 'downloaded'), (240, 'discarded'), (312, 'discarded')])
+def test_songs_of_four_minutes_or_more_are_discarded(tmp_path, monkeypatch, hacer_audio, seconds, state):
+    import yt_dlp
+    raw = hacer_audio(tmp_path / 'source.mp3', .35)
+    class Source:
+        def __init__(self, options):
+            self.options = options
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+        def extract_info(self, url, download=False):
+            info = {'title': 'Canción larga', 'duration': seconds}
+            if self.options['match_filter'](info) is None:
+                self.output = Path(self.options['outtmpl'].replace('%(ext)s', 'mp3'))
+                shutil.copyfile(raw, self.output)
+            return info
+        def prepare_filename(self, info):
+            return str(self.output)
+    monkeypatch.setattr(yt_dlp, 'YoutubeDL', Source)
+    library = Library(tmp_path / 'app-data')
+    library.add([{'url': 'https://youtu.be/long', 'title': 'Larga'}])
+    worker = Downloader(library)
+    worker.run(tmp_path / 'music', 'MP3', False)
+    entry = library.snapshot()[0]
+    assert entry['state'] == state, entry.get('error')
+    if state == 'discarded':
+        assert not entry['selected'] and 'se descartó' in entry['error']
+        assert [item['title'] for item in worker.discarded] == ['Larga']
+        assert not list((tmp_path / 'music').glob('*.mp3'))
+    else:
+        assert worker.discarded == []
